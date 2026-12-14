@@ -1,0 +1,42 @@
+{
+  "source": "https://huggingface.co/diasAiMaster/unitree-go2-velocity-flat",
+  "revision": "9a723b7ab0784cd86abb942836aa1f208ddde891",
+  "provider": "community checkpoint, not an official Unitree release",
+  "files": {
+    "README.md": {
+      "url": "https://huggingface.co/diasAiMaster/unitree-go2-velocity-flat/resolve/9a723b7ab0784cd86abb942836aa1f208ddde891/README.md",
+      "sha256": "baceff5e40cc1fece5bae4046d19bba446fe0edad27e98a5c811e8cb081a5f25",
+      "bytes": 2809
+    },
+    "policy.onnx": {
+      "url": "https://huggingface.co/diasAiMaster/unitree-go2-velocity-flat/resolve/9a723b7ab0784cd86abb942836aa1f208ddde891/policy.onnx",
+      "sha256": "fbb8b61b12f2cd44dfc889f33566a8be2438124efee88b60c700b9605a94187a",
+      "bytes": 14196
+    },
+    "policy.onnx.data": {
+      "url": "https://huggingface.co/diasAiMaster/unitree-go2-velocity-flat/resolve/9a723b7ab0784cd86abb942836aa1f208ddde891/policy.onnx.data",
+      "sha256": "40474dd235917877d657085f3f0a2d485d10e947e3599cad5328337e32222a74",
+      "bytes": 757248
+    },
+    "params/deploy.yaml": {
+      "url": "https://huggingface.co/diasAiMaster/unitree-go2-velocity-flat/resolve/9a723b7ab0784cd86abb942836aa1f208ddde891/params/deploy.yaml",
+      "sha256": "a86582e599411ebaa011cb30f1711497a50a21230decf9c91bd02cb43d1e5300",
+      "bytes": 1392
+    },
+    "params/env.yaml": {
+      "url": "https://huggingface.co/diasAiMaster/unitree-go2-velocity-flat/resolve/9a723b7ab0784cd86abb942836aa1f208ddde891/params/env.yaml",
+      "sha256": "07aac8492b3119faea95577d9900c6dd1a6c57a2fb44454c3eda8c637a403c7c",
+      "bytes": 22339
+    },
+    "params/agent.yaml": {
+      "url": "https://huggingface.co/diasAiMaster/unitree-go2-velocity-flat/resolve/9a723b7ab0784cd86abb942836aa1f208ddde891/params/agent.yaml",
+      "sha256": "4559c7cfa14933c896ffaea0af8a47f9692d6b63dde160126277a257ee5dfd69",
+      "bytes": 936
+    },
+    "git/unitree_rl_mjlab.diff": {
+      "url": "https://huggingface.co/diasAiMaster/unitree-go2-velocity-flat/resolve/9a723b7ab0784cd86abb942836aa1f208ddde891/git/unitree_rl_mjlab.diff",
+      "sha256": "df3d7aec7a1622e5ea864fe9ee041d4727e2cac3f6a028f0809ff96046a52c7a",
+      "bytes": 1970
+    }
+  }
+}
