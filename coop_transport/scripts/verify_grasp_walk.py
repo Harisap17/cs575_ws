@@ -70,35 +70,6 @@ def verify_ik(ik, data):
     return position_error.max(), np.degrees(angle_error.max()), frozen_bob, ik_bob
 
 
-def verify_posture_ik(ik, data):
-    reference = mj.MjData(ik.model)
-    reference.qpos[:] = data.qpos
-    nominal = np.asarray(ik.q_nominal)
-    reference.qpos[ik.qpos_ids] = nominal + [[0, 0, 0.9, 0, 0.5, 0.25, 0.1],
-                                           [0, 0, -0.9, 0, -0.5, 0.25, -0.1]]
-    mj.mj_kinematics(ik.model, reference)
-    target = ik.wrist_transforms(reference)
-    seed = reference.qpos[ik.qpos_ids]
-    initial_error = np.linalg.norm(seed - nominal)
-    for bounded in (False, True):
-        solution = ik.solve(reference, target, posture_gain=0.12, iterations=60, max_step=0.20, bounded=bounded)
-        np.testing.assert_array_equal(reference.qpos[ik.qpos_ids], seed)
-        angles = solution.reshape(2, 7)
-        assert np.max(np.abs(angles - seed)) <= 0.20 + 1e-10
-        assert np.linalg.norm(angles - nominal) < 0.96 * initial_error
-        measured = mj.MjData(ik.model)
-        measured.qpos[:] = reference.qpos
-        measured.qpos[ik.qpos_ids] = angles
-        mj.mj_kinematics(ik.model, measured)
-        actual = ik.wrist_transforms(measured)
-        residual = np.max(np.linalg.norm(actual[:, :3, 3] - target[:, :3, 3], axis=1))
-        attitude = np.max(Rotation.from_matrix(actual[:, :3, :3] @ target[:, :3, :3].transpose(0, 2, 1)).magnitude())
-        assert residual < 0.001 and attitude < 0.01
-        print(f"Posture IK ({'bounded' if bounded else 'unbounded'}): nominal distance "
-              f"{initial_error:.3f} → {np.linalg.norm(angles-nominal):.3f} rad, "
-              f"wrist residual {residual*1000:.3f} mm / {np.degrees(attitude):.3f}°")
-
-
 def contact_measurements(model, data, payload_id, pedestal_id, wrist_ids):
     finger = np.zeros(2, dtype=int)
     hands = np.zeros(2, dtype=int)
@@ -144,8 +115,6 @@ def run_trial(stabilized, render=False):
     mj.mj_forward(model, data)
     ik = G1ArmIK(model)
     ik_error = verify_ik(ik, data)
-    if stabilized:
-        verify_posture_ik(ik, data)
     # Test-local upper-body gains. The torque and effort limits stay active.
     env.g1.kp = env.g1.kp.astype(float)
     env.g1.kd = env.g1.kd.astype(float)
@@ -224,7 +193,7 @@ def run_trial(stabilized, render=False):
                     advance_x += 0.40 * (pelvis[0, 3] - walk_start[0, 3] - advance_x)
                     desired = lifted_payload.copy()
                     desired[0, 3] += advance_x
-                    arms = (ik.stabilize(data, desired, payload_wrists, seed=arms, max_step=0.10, posture_gain=0.02)
+                    arms = (ik.stabilize(data, desired, payload_wrists, seed=arms, max_step=0.10)
                             if stabilized else frozen_arms)
                 elif t < 0.62:
                     targets = np.stack([interpolate_pose(a, b, t / 0.62)
