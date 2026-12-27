@@ -42,9 +42,6 @@ def body_transform(data, body_id):
 
 class G1ArmIK:
     wrist_names = ("g1_left_wrist_yaw_link", "g1_right_wrist_yaw_link")
-    # Shoulder pitch/roll/yaw, elbow, wrist roll/pitch/yaw, left then right.
-    q_nominal = ((-0.40, 0.30, 0.0, 1.15, 0.0, 0.0, 0.0),
-                 (-0.40, -0.30, 0.0, 1.15, 0.0, 0.0, 0.0))
 
     def __init__(self, model=None, *, damping=0.025, rotation_weight=0.20):
         if damping <= 0 or rotation_weight <= 0:
@@ -64,16 +61,13 @@ class G1ArmIK:
     def wrist_transforms(self, data):
         return np.stack([body_transform(data, wrist) for wrist in self.wrist_ids])
 
-    def solve(self, data, world_wrists, *, seed=None, iterations=12, max_step=None,
-              bounded=False, posture_gain=0.0):
-        """Return arm targets, optionally attracting the redundant angle toward q_nominal."""
+    def solve(self, data, world_wrists, *, seed=None, iterations=12, max_step=None, bounded=False):
+        """Return 14 radian targets, with only arm joints changed in scratch state."""
         world_wrists = np.asarray(world_wrists, dtype=float)
         if world_wrists.shape != (2, 4, 4) or not np.isfinite(world_wrists).all():
             raise ValueError("Expected two finite 4x4 world wrist transforms")
         if iterations < 1:
             raise ValueError("At least one IK iteration is required")
-        if not np.isfinite(posture_gain) or posture_gain < 0:
-            raise ValueError("The posture gain must be finite and nonnegative")
         d = self._scratch
         d.qpos[:] = data.qpos
         if seed is not None:
@@ -99,18 +93,15 @@ class G1ArmIK:
                 goal = world_wrists[side]
                 dp = goal[:3, 3] - d.xpos[wrist]
                 dr = Rotation.from_matrix(goal[:3, :3] @ d.xmat[wrist].reshape(3, 3).T).as_rotvec()
-                wrist_converged = np.linalg.norm(dp) < 0.0005 and np.linalg.norm(dr) < 0.005
-                if wrist_converged and posture_gain == 0:
+                if np.linalg.norm(dp) < 0.0005 and np.linalg.norm(dr) < 0.005:
                     continue
+                converged = False
                 mj.mj_jacBody(self.model, d, self._jac_position, self._jac_rotation, wrist)
                 dofs = self.dof_ids[side]
                 jacobian = np.vstack((self._jac_position[:, dofs], self.rotation_weight * self._jac_rotation[:, dofs]))
                 error = np.concatenate((dp, self.rotation_weight * dr))
-                indices = self.qpos_ids[side]
-                angles = d.qpos[indices]
-                if wrist_converged:
-                    update = np.zeros(7)
-                elif bounded:
+                if bounded:
+                    angles = d.qpos[self.qpos_ids[side]]
                     low = np.maximum(lower[side] - angles, -0.12)
                     high = np.minimum(upper[side] - angles, 0.12)
                     free = high - low > 1e-10
@@ -125,19 +116,8 @@ class G1ArmIK:
                 else:
                     update = jacobian.T @ np.linalg.solve(jacobian @ jacobian.T + damping, error)
                 update /= max(1.0, np.max(np.abs(update)) / 0.16)
-                primary = np.clip(angles + update, lower[side], upper[side])
-                if posture_gain:
-                    # The exact null direction avoids task leakage from the damped inverse.
-                    null_axis = np.linalg.svd(jacobian, full_matrices=True)[2][-1]
-                    posture_step = null_axis * (posture_gain * (null_axis @ (self.q_nominal[side] - angles)))
-                    room = np.where(posture_step > 0, upper[side] - primary, primary - lower[side])
-                    # A uniform scale preserves the null direction even beside a joint limit.
-                    scale = min(1.0, np.min(room / np.maximum(np.abs(posture_step), 1e-12),
-                                            where=posture_step != 0, initial=np.inf),
-                                0.035 / max(np.max(np.abs(posture_step)), 1e-12))
-                    primary += scale * posture_step
-                d.qpos[indices] = primary
-                converged &= wrist_converged and np.max(np.abs(primary - angles)) < 1e-5
+                indices = self.qpos_ids[side]
+                d.qpos[indices] = np.clip(d.qpos[indices] + update, lower[side], upper[side])
             if converged:
                 break
         return d.qpos[self.qpos_ids].ravel()

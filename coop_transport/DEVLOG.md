@@ -218,27 +218,24 @@ Go2 starts at `(0.380, 0.515, 0.350)` m with yaw zero. Its follower uses G1's fo
 
 `uv run --locked python scripts/verify_mission.py` exited 0. `verify_scene.py`, `verify_policies.py`, and `verify_grasp_walk.py` also exited 0. The viewer launcher uses the same verifier and follows both robots and the payload. The measured mission trace is `logs/coop_mission.csv`.
 
-## 2026-12-10 — arm posture and matched forward travel
+## 2026-12-15 — Contact-free departure and floor set-down
 
-Added an exact wrist-Jacobian null direction to the arm IK. It draws the redundant joint configuration toward a symmetric carrying posture with ±0.30 rad nominal shoulder roll, zero nominal shoulder yaw and wrist roll, and 1.15 rad nominal elbow flexion. The primary wrist correction and joint bounds remain active. During unloading, the floor approach begins with a horizontal wrist-midpoint shift and a 68° beam-roll reference. The locomotion scene and saddle contact settings were unchanged.
+The Windows viewer trace from the earlier unload code recorded a 42.08 N saddle strike and timed out with the beam held 0.279 m above the floor. The revised unload planner checks zero saddle reaction and a 100 mm vertical clearance margin for 0.25 s before moving Go2. It holds the raised beam reference with world-frame wrist IK and checks saddle reaction every 5 ms through departure.
 
-Go2 now uses `1.12*vx_G1` feedforward and a 20 mm lead during transport and settling. The fore/aft correction blends 60% of the measured load-station coordinate with 40% of its perpendicular reference. An initial run using only the measured station kept as much as 233 mm of lag, so the reference blend was added to prevent beam skew from pulling the follower backward.
+G1 commands a 0.48 m Balance crouch and 0.42 rad torso pitch. Its nominal placement point is 0.12 m ahead of the toes. The roll controller brings the beam near zero roll before descent. The leading end takes floor support first, which keeps the rear grasp within reach at the higher pelvis height. Once the floor carries sustained load, G1 eases the arms, opens the fingers, releases the welds and retracts. The beam pivots onto its flat face.
 
-| Transport or unloading metric | Dec. 9 baseline | Dec. 10 verified run |
-|---|---:|---:|
-| G1 / Go2 forward travel | 1.504 / 1.250 m | 1.501 / 1.504 m |
-| Go2 minus G1 travel | −255 mm | +3 mm |
-| World-X base gap, start → end | 0.518 → 0.264 m | 0.518 → 0.521 m |
-| Minimum world-X base gap | 0.147 m | 0.508 m |
-| Beam yaw skew from world +Y, RMS / peak | 16.81° / 24.83° | 1.81° / 3.99° |
-| Raw deck force above 3 N / mean deck normal | 97.2% / 10.08 N | 97.5% / 10.60 N |
-| Minimum outward elbow offset, left / right | 14.7 / −2.1 mm | 32.6 / 13.3 mm |
-| Minimum downward elbow offset, left / right | 128.5 / 82.1 mm | 145.1 / 122.3 mm |
-| Mean absolute shoulder yaw, left / right | 1.64 / 2.04 rad | 1.01 / 0.77 rad |
-| Final planar error from the planned floor point | 49 mm | 12 mm |
+| Rendered verification measurement | Result |
+|---|---:|
+| Transport deck force above 3 N | 97.6% of raw samples |
+| Front lift and vertical saddle-envelope clearance before departure | 0.440 m and 0.128 m |
+| Go2 departure travel and elapsed time | 0.418 m in 1.58 s |
+| Peak saddle/beam reaction and minimum vertical clearance during departure | 0.00 N and 0.024 m |
+| Horizontal clearance before floor placement | 0.021 m |
+| Minimum G1 pelvis height and peak G1 base tilt | 0.457 m and 6.94° |
+| Long-axis roll at the start of descent | 11.7° |
+| Minimum floor normal force in the 0.25 s before release | 12.81 N |
+| Pitch, long-axis roll and payload speed at release | −26.5°, 8.6° and 4.87 mm/s |
+| Final beam center height and distance ahead of the toes | 0.040 m and 0.137 m |
+| Penetrating beam-to-leg contacts, inter-robot contacts and non-foot floor strikes | 0 |
 
-Elbow offsets are measured from the corresponding shoulder in the torso frame during the roll, crouch and finger opening. The left/right wrist roll reached 1.40 / 1.54 rad in magnitude while following the grasp. The physical left elbow briefly reached its soft upper limit. The benchmark checks the elbow geometry and wrist tracking throughout the specified motion.
-
-Pickup, align/load, transport, settle and unload took 2.02, 2.30, 5.80, 1.40 and 13.26 s. The front rose 82 mm with 90 mm of rail clearance. Go2 traveled 0.415 m during its 1.50 s departure with zero saddle–beam force, and passed the world-X separation gate with 0.443 m of clearance. The beam was released at 24.78 s at 1.08 mm/s and settled at `(1.784, −0.246, 0.040)` m. There were zero falls, non-foot ground strikes, or penetrating inter-robot contacts. G1 minimum pelvis height and peak tilt were 0.253 m and 22.72°. The deck carried a mean vertical reaction equal to 72.4% of payload weight, with 1,131 of 1,160 transport samples above 3 N. The longest interval at or below 3 N was 20 ms.
-
-`uv run --locked python scripts/verify_mission.py` exited 0 on two runs with the new travel, skew and elbow checks enabled. `verify_grasp_walk.py` also exited 0. With posture regularization, both bounded and unbounded test solves reduced the joint-space distance to nominal from 1.505 to 1.172 rad with 0.253 mm and 0.077° wrist residuals. The regularized loaded walk reduced rear vertical bob from 167.72 to 59.91 mm and pitch range from 9.22° to 7.10° versus the frozen-arm trial. The scene and unloaded policy checks also passed. The mission trace is `logs/coop_mission.csv`.
+On Windows, `uv run --locked python scripts/verify_mission.py --render` exited **0** with `PASS - cooperative transport and placement`. The grasp released at 24.16 s and the beam was flat and stationary at the end of the 1.20 s settling window. The verifier uses ASCII console output on Windows. The 200 Hz trace is in `logs/coop_mission.csv`.

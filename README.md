@@ -18,7 +18,14 @@ uv sync
 ## Run Simulation
 Enter the `cs575_ws/coop_transport/` directory and run the following commands:
 ```bash
-uv run --locked python scripts/view_mission.py
+python scripts/view_mission.py
 # or
-uv run --locked python scripts/view_grasp_walk.py
+python scripts/view_grasp_walk.py
+```
+
+or you can complicate your life and run these commands instead:
+```bash
+uv run --locked python scripts/verify_mission.py --render
+# or
+uv run --locked python verify_grasp_walk.py --render
 ```
